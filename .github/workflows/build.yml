@@ -14,8 +14,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install tools
-        run: brew install ldid xz
+      - name: Install ldid
+        run: |
+          set -eux
+          curl -L --retry 3 -o /tmp/ldid https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64
+          sudo install -m 755 /tmp/ldid /usr/local/bin/ldid
+          ldid -h | head -2
 
       - name: Setup Theos
         env:
