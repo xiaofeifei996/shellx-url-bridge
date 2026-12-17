@@ -41,6 +41,29 @@ jobs:
           ls -l packages
           dpkg-deb -I packages/*.deb || true
 
+
+      - name: Package roothide layout
+        run: |
+          set -eux
+          ROOTLESS=$(ls packages/*iphoneos-arm64.deb)
+          rm -rf rh && mkdir -p rh/DEBIAN rh/Applications rootless
+          dpkg-deb -x "$ROOTLESS" rootless
+          cp -R rootless/var/jb/Applications/ShellXURL.app rh/Applications/
+          cat > rh/DEBIAN/control <<'EOF'
+          Package: com.dsh.shellxurl
+          Name: SHELLX URL Bridge
+          Version: 1.0
+          Architecture: iphoneos-arm64e
+          Description: shellx:// URL trigger bridge for SHELLX (posts its Darwin notifications)
+          Maintainer: dsh
+          Author: dsh
+          Section: Utilities
+          Depends: firmware (>= 15.0), com.iosdump.shellx
+          Installed-Size: 72
+          EOF
+          dpkg-deb -b -Zgzip rh packages/com.dsh.shellxurl_1.0_iphoneos-arm64e.deb
+          ls -l packages
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
