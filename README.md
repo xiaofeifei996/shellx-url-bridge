@@ -1,84 +1,73 @@
-# SHELLX 11.3 URL 触发桥（shellx://）
+# SHELLX URL Bridge
 
-## 结论（基于你上传的 com.iosdump.shellx_11.3_iphoneos-arm64e.deb 静态分析）
+`shellx://` → SHELLX 的 Darwin 通知桥。无界面 helper app，收到 URL 后发通知并退出。
 
-- 包内**没有**任何 `CFBundleURLTypes`，也没有注册自定义 URL scheme。
-- 全部 `://` 字符串里与 SHELLX 有关的只有 PreferenceLoader 的设置页跳转：
-  `prefs://root=shellx_full`、`prefs://root=shellx_area`、`prefs://root=shellx_instant`、
-  `prefs://root=shellx_long`、`prefs://root=shellx_freeze`、`prefs://root=shellx_history`、
-  `prefs://root=shellx_edit`、`prefs://root=shellx_mark`、`prefs://root=shellx_ai2`、
-  `prefs://root=shellx_scan`、`prefs://root=shellx_translate`。
-  这些只打开设置页，不触发截图/AI。
-- SHELLX 真正的触发入口是 **Darwin 通知**（`CFNotificationCenterGetDarwinNotifyCenter` +
-  `CFNotificationCenterAddObserver` + `notify_post`）。
+仓库：https://github.com/xiaofeifei996/shellx-url-bridge
+CI 产物：Releases 里每个 `build-*` 标签都附带两个 deb。
 
-因此：**原生不能 URL 触发；加一层 `shellx://` → Darwin 通知的桥就可以。**
+## 安装
 
-## SHELLX 原生通知名（二进制里可直接读到）
+- roothide 环境：`com.dsh.shellxurl_1.0_iphoneos-arm64e.deb`（payload 直接是 `Applications/ShellXURL.app`）
+- rootless 环境：`com.dsh.shellxurl_1.0_iphoneos-arm64.deb`（payload 是 `var/jb/Applications/ShellXURL.app`）
 
-| 通知名 | 推断动作 |
-|---|---|
-| `com.iosdump.screenshotshell.open` | 全屏套壳（当前画面） |
-| `com.iosdump.screenshotshell.open.freeze` | 冻结帧套壳 |
-| `com.iosdump.screenshotshell.open.instant` | 即时应答/即时套壳 |
-| `com.iosdump.screenshotshell.openlast` | 打开上一张截图编辑 |
-| `com.iosdump.screenshotshell.history` | 截图历史 |
-| `com.iosdump.screenshotshell.close` | 关闭浮层 |
-| `com.iosdump.screenshotshell.fav` | 收藏 |
-| `com.iosdump.screenshotshell.media` | 媒体/相册 |
-| `com.iosdump.screenshotshell.clipimg` | 剪贴板图片 |
-| `com.iosdump.screenshotshell.savealbum` | 存相册 |
-| `com.iosdump.screenshotshell.texthist` | 取字历史 |
-| `com.iosdump.screenshotshell.watermarks` | 水印素材 |
-| `com.iosdump.screenshotshell.snapper3.fullscreen` | Snapper3 兼容全屏 |
+装完执行一次：
 
-Snapper3 兼容通知（SHELLX 也监听）：
+```sh
+uicache -a
+```
 
-- `com.jontelang.snapper3.force.open`
-- `com.jontelang.snapper3.forcefreeze.open`
-- `com.jontelang.snapper3.forceinstant.open`
-- `com.jontelang.snapper3.history`
-- `com.jontelang.snapper3.openlast`
-- `com.jontelang.snapper3.closecrop`
-- `com.jontelang.snapper3.close.all`
+（Sileo 里也可以直接 Respring 一次）
 
-## 桥的用法（编译安装后）
+## URL
 
 ```
-shellx://open        全屏套壳
+shellx://open        全屏套壳（当前画面）
 shellx://freeze      冻结帧
 shellx://instant     即时
-shellx://last        上一张
+shellx://last        上一张截图
 shellx://history     历史
-shellx://close       关闭
-shellx://clip        剪贴板图
+shellx://close       关闭浮层
+shellx://fav         收藏
 shellx://media       媒体
+shellx://clip        剪贴板图片
 shellx://save        存相册
 shellx://text        取字历史
 shellx://watermark   水印
+shellx://snapper     Snapper3 兼容全屏
 ```
 
-任意 App / 快捷指令 / 键盘里的“打开 URL”都能用。桥 App 收到 URL 后只用
-`notify_post()` 发通知并退出，不显示界面。
+在快捷指令里用「打开 URL」动作，或在任意 App 里调用 `openURL:` 都能触发。
+Safari 地址栏对自定义 scheme 有时不跳转，用快捷指令验证最稳。
+
+## 底层通知
+
+原生 SHELLX 没有 URL Scheme，监听的是 Darwin 通知：
+
+| URL | 通知 |
+|---|---|
+| open / full | `com.iosdump.screenshotshell.open` |
+| freeze | `com.iosdump.screenshotshell.open.freeze` |
+| instant | `com.iosdump.screenshotshell.open.instant` |
+| last / openlast | `com.iosdump.screenshotshell.openlast` |
+| history | `com.iosdump.screenshotshell.history` |
+| close | `com.iosdump.screenshotshell.close` |
+| fav | `com.iosdump.screenshotshell.fav` |
+| media | `com.iosdump.screenshotshell.media` |
+| clip / clipimg | `com.iosdump.screenshotshell.clipimg` |
+| save | `com.iosdump.screenshotshell.savealbum` |
+| text | `com.iosdump.screenshotshell.texthist` |
+| watermark | `com.iosdump.screenshotshell.watermarks` |
+| snapper | `com.iosdump.screenshotshell.snapper3.fullscreen` |
+
+Snapper3 兼容通知也能用：`com.jontelang.snapper3.force.open`、`forcefreeze.open`、
+`forceinstant.open`、`history`、`openlast`、`closecrop`、`close.all`。
 
 ## 限制
 
-- Darwin 通知没有参数，**不能顺带把某张图片/文字塞给 SHELLX**；只能对“当前屏幕”或“当前剪贴板”生效。
-- 若要“URL + 指定图片 → AI”，需要 SHELLX 自身支持带参 URL 或插件接口；11.3 没有。
-- `shellx://` 的打开会短暂启动一个无界面 App；iOS 可能闪一下黑屏，属正常。
+- Darwin 通知没有参数，URL 带不了图片或文字；只能作用于当前屏幕/当前剪贴板。
+- 打开时会短暂启动一个无界面 App，可能闪一下。
 
-## 工程文件
+## 编译
 
-- `Makefile`：Theos application，rootless 布局（/var/jb/Applications）
-- `control`
-- `main.m`
-- `Resources/Info.plist`（CFBundleURLTypes = shellx）
-
-编译：
-
-```sh
-sh /var/minis/skills/dylix-theos-build/scripts/build.sh /var/minis/shared/shellx-url-bridge
-```
-
-roothide 环境需要 roothide 版 Theos module 才能产出对应 deb；否则用 rootless 包并手动放进
-`/var/jb/Applications/ShellXURL.app` 后 `uicache -a`。
+CI 在 `macos-26-intel` 上装 Theos + iPhoneOS16.5 SDK，用预编译 ldid 签名，
+`make package FINALPACKAGE=1` 出 rootless 包，再重打包出 roothide 布局。
