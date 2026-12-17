@@ -1,0 +1,9 @@
+Package: com.dsh.shellxurl
+Name: SHELLX URL Bridge
+Version: 1.0
+Architecture: iphoneos-arm64
+Description: shellx:// URL trigger bridge for SHELLX (posts its Darwin notifications)
+Maintainer: dsh
+Author: dsh
+Section: Utilities
+Depends: firmware (>= 15.0), com.iosdump.shellx

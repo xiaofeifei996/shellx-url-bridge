@@ -1,0 +1,52 @@
+name: Build ShellXURL deb
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: brew install ldid xz
+
+      - name: Setup Theos
+        env:
+          THEOS_DIR: ${{ github.workspace }}/../theos
+        run: |
+          set -eux
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS_DIR"
+          mkdir -p "$THEOS_DIR/sdks"
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$RUNNER_TEMP/theos-sdks"
+          cd "$RUNNER_TEMP/theos-sdks"
+          git sparse-checkout set iPhoneOS16.5.sdk
+          cp -R iPhoneOS16.5.sdk "$THEOS_DIR/sdks/"
+          echo "THEOS=$THEOS_DIR" >> "$GITHUB_ENV"
+
+      - name: Build package
+        run: |
+          set -eux
+          make package FINALPACKAGE=1
+          ls -l packages
+          dpkg-deb -I packages/*.deb || true
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shellxurl-deb
+          path: packages/*.deb
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: ShellXURL build ${{ github.run_number }}
+          files: packages/*.deb
+          generate_release_notes: true
