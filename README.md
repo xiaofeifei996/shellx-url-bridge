@@ -71,7 +71,7 @@ shellx://watermark   水印
 
 - `Makefile`：Theos application，rootless 布局（/var/jb/Applications）
 - `control`
-- `ShellXURL/main.m`
+- `main.m`
 - `Resources/Info.plist`（CFBundleURLTypes = shellx）
 
 编译：

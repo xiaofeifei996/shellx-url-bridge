@@ -2,12 +2,9 @@
 // iOS 15+ jailbreak helper app. No UI.
 
 #import <UIKit/UIKit.h>
-#import <dlfcn.h>
+#import <CoreFoundation/CoreFoundation.h>
 #import <stdlib.h>
 
-typedef int (*notify_post_t)(const char *name);
-
-static notify_post_t SHELLXPost;
 static BOOL SHELLXFired = NO;
 
 @interface ShellXAppDelegate : UIResponder <UIApplicationDelegate>
@@ -17,7 +14,6 @@ static BOOL SHELLXFired = NO;
 
 - (BOOL)application:(UIApplication *)application
         didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
-    SHELLXPost = (notify_post_t)dlsym(RTLD_DEFAULT, "notify_post");
     [self handleURL:launchOptions[UIApplicationLaunchOptionsURLKey]];
     return YES;
 }
@@ -71,8 +67,9 @@ static BOOL SHELLXFired = NO;
     };
 
     NSString *note = map[key];
-    if (note && SHELLXPost) {
-        SHELLXPost(note.UTF8String);
+    if (note) {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                            (__bridge CFStringRef)note, NULL, NULL, true);
     }
     [self finish];
 }
